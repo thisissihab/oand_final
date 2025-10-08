@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{{ project }}</title>
+  <style>
+    /* Modern minimal styling */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa4b2;
+      --accent:#4f46e5;
+      --glass: rgba(255,255,255,0.03);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#071022,#0b1420);color:#e6eef6}
+    .container{max-width:1100px;margin:18px auto;padding:18px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--glass);border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    header .left, header .center, header .right{display:flex;flex-direction:column}
+    header h1{margin:0;font-size:20px;letter-spacing:0.2px}
+    header .center h1{font-size:22px;text-align:center}
+    header .right small{color:var(--muted)}
+    main{display:grid;grid-template-columns: 1fr 380px;gap:18px;margin-top:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:12px;box-shadow:0 8px 24px rgba(2,6,23,0.55);}
+    .video-wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+    video, img#randomImage, .video-frame{
+      width:100%;
+      border-radius:10px;
+      background:#07132a;
+      box-shadow: inset 0 -4px 12px rgba(0,0,0,0.6);
+      max-height:480px;
+      object-fit:cover;
+    }
+    .controls{display:flex;gap:10px;align-items:center;margin-top:8px}
+    button{
+      background:linear-gradient(90deg,var(--accent),#8b5cf6);
+      color:white;border:none;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer;
+      box-shadow:0 6px 18px rgba(79,70,229,0.18);
+    }
+    button:active{transform:translateY(1px)}
+    .muted{color:var(--muted);font-size:13px}
+    .image-panel{display:flex;flex-direction:column;gap:10px}
+    .text-view{padding:10px;background:rgba(255,255,255,0.02);border-radius:8px;color:#dbeafe;min-height:60px;display:flex;align-items:center}
+    footer{margin-top:16px;color:var(--muted);font-size:13px;text-align:center}
+    @media (max-width:880px){
+      main{grid-template-columns:1fr; }
+      header{flex-direction:column;align-items:flex-start;gap:10px}
+      header .center{align-self:center}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="left">
+        <h1 style="font-size:20px;margin-bottom:2px">{{ team }}</h1>
+        <small class="muted">Team / Number</small>
+      </div>
+      <div class="center">
+        <h1>{{ project }}</h1>
+      </div>
+      <div class="right">
+        <h1 style="font-size:16px;margin-bottom:4px" id="serverTime">{{ server_time }}</h1>
+        <small class="muted">Server date & time</small>
+      </div>
+    </header>
+
+    <main>
+      <section class="card video-wrap">
+        <h3 style="margin:0 0 8px 0">Live Camera Stream</h3>
+        <div style="width:100%;max-width:100%">
+          <!-- use an img tag to show streaming multipart feed -->
+          <img src="/video_feed" class="video-frame" alt="Live Stream" />
+        </div>
+        <div class="controls">
+          <button id="snapshotBtn">Load Random Image & Text</button>
+          <div style="flex:1"></div>
+          <div class="muted">Camera via OpenCV (server-side)</div>
+        </div>
+      </section>
+
+      <aside class="card image-panel">
+        <h3 style="margin:0 0 8px 0">Image View</h3>
+        <img id="randomImage" src="" alt="Random will appear here">
+        <div class="text-view" id="textView">Press "Load Random Image & Text" to show a sample.</div>
+        <div class="muted" style="font-size:12px;margin-top:6px">Random image selected from the server script directory.</div>
+
+        <!-- NEW: Process Monitor Panel -->
+        <div class="card" style="margin-top:14px;padding:12px;">
+          <h3 style="margin:0 0 8px 0">Process Monitor</h3>
+          <pre id="procInfo" style="background:rgba(255,255,255,0.02);border-radius:8px;padding:8px;color:#dbeafe;font-size:13px;">Loading...</pre>
+        </div>
+      </aside>
+
+    </main>
+
+    <footer class="muted">Developed by Team 2 for EmbeddedAI Lab Project</footer>
+  </div>
+
+  <script>
+    // update server time every 5 seconds
+    async function updateTime(){
+      try {
+        const res = await fetch('/time');
+        if (!res.ok) return;
+        const j = await res.json();
+        document.getElementById('serverTime').textContent = j.time;
+      } catch(e) {
+        console.warn('time update failed', e);
+      }
+    }
+    setInterval(updateTime, 5000);
+
+    // handle random image request
+    document.getElementById('snapshotBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('snapshotBtn');
+      btn.disabled = true;
+      btn.textContent = "Loading..."
+      try {
+        const res = await fetch('/random_image');
+        if (!res.ok) {
+          const data = await res.json().catch(()=>({error:'unknown'}));
+          alert("Error: " + (data.error || 'Unable to load image. Ensure at least one sample image is in the same folder as app.py.'));
+          return;
+        }
+        const j = await res.json();
+        const imgEl = document.getElementById('randomImage');
+        imgEl.src = "data:image/jpeg;base64," + j.image_b64;
+        document.getElementById('textView').textContent = j.text;
+      } catch(err) {
+        alert("Request failed: " + err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Load Random Image & Text";
+      }
+    });
+
+    // --- Process info auto-refresh ---
+    async function updateProcInfo() {
+      try {
+        const res = await fetch('/data');
+        if (!res.ok) return;
+        const j = await res.json();
+        const pretty = JSON.stringify(j.status, null, 2);
+        document.getElementById('procInfo').textContent = 
+          "Last Key: " + j.key + "\n\nProcess Status:\n" + pretty;
+
+        // Update the image label text with latest task result
+        document.getElementById('textView').textContent = j.task_result;
+      } catch(e) {}
+    }
+    setInterval(updateProcInfo, 2000);
+    window.onload = () => { updateProcInfo(); updateTime(); };
+
+    // optional: load one random image on initial page load
+    // document.getElementById('snapshotBtn').click();
+  </script>
+</body>
+</html>
